@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8" />
+<title>Szókitöltő Poster Generator - Ütközésmentes</title>
+<link href="https://fonts.googleapis.com/css2?family=Staatliches&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; display:flex; height:100vh; background:#111; color:#fff; font-family:sans-serif }
+  .panel { width:320px; padding:16px; background:#222; box-sizing:border-box }
+  textarea { width:100%; min-height:150px; }
+  select, input, button { width:100%; margin-top:8px; }
+  .poster-wrap { flex:1; display:flex; align-items:center; justify-content:center; background:#000 }
+  canvas { background:#000; max-width:100%; height:auto }
+  label { display:block; margin-top:10px; font-size:13px; color:#ddd }
+</style>
+</head>
+<body>
+  <div class="panel">
+    <h3>Beállítások</h3>
+    <textarea id="inputText">JAJ ANNAK, AKI ELÁRUL ENGEM</textarea>
+
+    <label>Betűtípus</label>
+    <select id="fontFamily">
+      <option value="Impact">Impact</option>
+      <option value="Staatliches">Staatliches</option>
+      <option value="Arial">Arial</option>
+    </select>
+
+    <label>Sortáv (px)</label>
+    <input id="lineGap" type="number" value="40" />
+
+    <button id="renderBtn">Frissítés</button>
+    <button id="saveBtn">Mentés PNG</button>
+  </div>
+
+  <div class="poster-wrap">
+    <canvas id="posterCanvas" width="800" height="1000"></canvas>
+  </div>
+
+<script>
+(async function(){
+  const canvas = document.getElementById('posterCanvas');
+  const ctx = canvas.getContext('2d');
+  const input = document.getElementById('inputText');
+  const fontSel = document.getElementById('fontFamily');
+  const gapInput = document.getElementById('lineGap');
+  const renderBtn = document.getElementById('renderBtn');
+  const saveBtn = document.getElementById('saveBtn');
+
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+
+  function fitWord(word, fontFamily, maxWidth) {
+    let fontSize = 10;
+    ctx.font = fontSize + "px " + fontFamily;
+    while (ctx.measureText(word).width < maxWidth && fontSize < 2000) {
+      fontSize += 2;
+      ctx.font = fontSize + "px " + fontFamily;
+    }
+    fontSize -= 2;
+    ctx.font = fontSize + "px " + fontFamily;
+    const m = ctx.measureText(word);
+    const ascent = m.actualBoundingBoxAscent || fontSize * 0.8;
+    const descent = m.actualBoundingBoxDescent || fontSize * 0.25;
+    return { text: word, fontSize, ascent, descent };
+  }
+
+  function render(){
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+
+    const words = input.value.split(/\s+/).filter(w=>w.length>0);
+    const gap = parseInt(gapInput.value,10) || 40;
+    const maxWidth = W * 0.9;
+
+    // kiszámolás előre
+    let totalHeight = 0;
+    const items = words.map(word=>{
+      const item = fitWord(word, fontSel.value, maxWidth);
+      totalHeight += item.ascent + item.descent + gap;
+      return item;
+    });
+
+    // skálázás ha túl nagy
+    let scale = 1;
+    if(totalHeight > H){
+      scale = H / totalHeight;
+    }
+
+    let y = 20;
+    items.forEach(item=>{
+      const fs = Math.round(item.fontSize * scale);
+      ctx.font = fs + "px " + fontSel.value;
+      ctx.fillStyle = (item.text.toUpperCase() === "AKI") ? "#ff0" : "#fff"; // opcionális kiemelés
+      ctx.fillText(item.text, W/2, y);
+      const lineHeight = (item.ascent + item.descent) * scale;
+      y += lineHeight + gap * scale;
+    });
+  }
+
+  renderBtn.addEventListener('click', render);
+  window.addEventListener('resize', render);
+  render();
+
+  saveBtn.addEventListener('click', ()=>{
+    const link = document.createElement('a');
+    link.download = "poster.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  });
+})();
+</script>
+</body>
+</html>
